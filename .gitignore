@@ -35,3 +35,8 @@ out/
 
 ### VS Code ###
 .vscode/
+
+.pem
+.env.local
+.env production
+.env.production.example

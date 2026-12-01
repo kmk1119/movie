@@ -1,0 +1,56 @@
+# 배포 유실 측정 실습용 (로컬)
+#   app1 : 단일 배포(before) 측정 대상  → http://host.docker.internal:8081/members
+#   nginx: 무중단 배포(after) 측정 대상 → http://host.docker.internal:8090/members  (ALB 역할)
+x-app: &app
+  build: ..
+  image: movie-app:lab
+  environment:
+    DB_HOST: mysql
+    DB_PORT: "3306"
+    DB_NAME: movie_db
+    DB_USER: root
+    DB_PASSWORD: lab-root-pw
+    DB_DDL_AUTO: update          # 빈 DB에 테이블을 만들어 주기 위해 실습에서만 update
+    JWT_SECRET: local-lab-jwt-secret-must-be-at-least-32-bytes
+    JWT_ACCESS_EXPIRATION: "3600"
+  stop_grace_period: 30s         # docker stop 후 SIGKILL 까지 기다리는 시간 (graceful 20s 보다 길게)
+  healthcheck:
+    test: ["CMD", "curl", "-fs", "http://localhost:8080/health"]
+    interval: 2s
+    timeout: 2s
+    retries: 60
+    start_period: 10s
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: lab-root-pw
+      MYSQL_DATABASE: movie_db
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-plab-root-pw"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  app1:
+    <<: *app
+    ports:
+      - "8081:8080"
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  app2:
+    <<: *app
+    depends_on:
+      app1: { condition: service_healthy }   # 테이블 생성이 겹치지 않도록 app1 다음에 뜬다
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8090:80"
+    volumes:
+      - ./nginx:/etc/nginx/conf.d
+    depends_on:
+      app1: { condition: service_healthy }
+      app2: { condition: service_healthy }

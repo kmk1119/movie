@@ -16,3 +16,7 @@ spring:
 jwt:
   secret: ${JWT_SECRET} # 서명에 쓸 비밀키. 코드에 직접 쓰지 않습니다
   access-expiration: ${JWT_ACCESS_EXPIRATION} # 토큰 유효시간(초)
+cors:
+  # 프론트엔드 배포 주소. 여러 개면 쉼표로 구분합니다 (예: https://a.com,https://b.com)
+  # 비어 있으면 로컬 개발용 http://localhost:5173만 허용합니다
+  frontend-origin: ${FRONTEND_ORIGIN:}
